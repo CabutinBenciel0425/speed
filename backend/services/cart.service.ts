@@ -102,7 +102,7 @@ export const addItemToCart = async (
   }
 
   if (cart?.merchant.toString() !== product.merchant?.toString()) {
-    throw new ConflictError(`Your cart contains items from another restaurant`);
+    throw new ConflictError(`Your cart contains item from another restaurant`);
   }
 
   const existingItem = cart?.items.find(
