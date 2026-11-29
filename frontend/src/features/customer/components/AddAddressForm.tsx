@@ -40,6 +40,7 @@ function AddAddressForm({
           onOpenChange(false)
         },
       })
+      return
     }
 
     addNewAddress(data, {
@@ -54,21 +55,39 @@ function AddAddressForm({
   }, [open, addressValues, reset])
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger
-        render={
-          <Button disabled={addresses.length === 3} variant="ghost">
-            <Plus />
-            Add New Address
-          </Button>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen, eventDetails) => {
+        // The map can emit focus/pointer events that Base UI treats as a
+        // dismissal. Keep edit mode open unless the user explicitly closes it.
+        if (
+          isEditing &&
+          !nextOpen &&
+          eventDetails.reason !== "escape-key" &&
+          eventDetails.reason !== "close-press"
+        ) {
+          return
         }
-      />
+        onOpenChange(nextOpen)
+      }}
+      disablePointerDismissal={isEditing}
+    >
+      {!isEditing && (
+        <DialogTrigger
+          render={
+            <Button disabled={addresses.length === 3} variant="ghost">
+              <Plus />
+              Add New Address
+            </Button>
+          }
+        />
+      )}
 
       <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)]! max-w-3xl! min-w-90 overflow-x-hidden overflow-y-auto transition duration-300 ease-in-out lg:px-5 lg:py-10">
         <FormProvider {...form}>
           <form
             id="form-address"
-            onSubmit={handleSubmit(onSubmit)}
+            onSubmit={(event) => event.preventDefault()}
             noValidate
             className="w-full min-w-0"
           >
@@ -82,6 +101,7 @@ function AddAddressForm({
               isEditing={isEditing}
               addingNewAddress={addingNewAddress}
               updatingAddress={updatingAddress}
+              onSave={handleSubmit(onSubmit)}
             />
           </form>
         </FormProvider>

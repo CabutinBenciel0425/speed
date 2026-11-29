@@ -25,6 +25,9 @@ export const createAddress = async (
   label: ValidAddressLabel = "Home",
   overrides: Record<string, unknown> = {},
 ) => {
+  if (overrides.isDefault) {
+    await Address.updateMany({ user: userId }, { isDefault: false });
+  }
   const newAddress = await Address.create({
     user: userId,
     isDefault: true,

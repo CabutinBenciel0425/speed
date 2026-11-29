@@ -26,7 +26,7 @@ import { z } from "zod"
 
 export const addressSchema = z.object({
   label: z.enum(["Home", "Work", "Other"]),
-  recipientName: z.string().optional(),
+  recipientName: z.string().trim().min(1, "Recipient name is required"),
   phoneNumber: z
     .string()
     .min(1, "Phone number is required")

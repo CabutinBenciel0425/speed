@@ -24,6 +24,7 @@ export const useDeleteAddress = () => {
     onSuccess: (data) => {
       toast.success(data.message)
       queryClient.invalidateQueries({ queryKey: ["addresses"] })
+      queryClient.invalidateQueries({ queryKey: ["cart"] })
     },
     onError: (error: AxiosError) => {
       const message =

@@ -25,6 +25,8 @@ import { createAddress } from "../helpers/address";
 import openRoute from "../../lib/openRoute";
 import { createStorefrontWithProduct } from "../helpers/storeFront";
 import { computeDeliveryFee } from "../../services/delivery.service";
+import { BASE_DELIVERY_FEE } from "../../config/constants";
+import { computePrepTime } from "../../utils/computePrepTime";
 
 const mockPost = vi.mocked(openRoute.post);
 
@@ -405,7 +407,6 @@ describe("Adding more items", () => {
     await createAddress(user._id.toString(), "Home", { isDefault: true });
 
     const {
-      merchantUser,
       category,
       merchant,
       product: prod1,
@@ -478,5 +479,197 @@ describe("Adding more items", () => {
       prod1._id.toString(),
     );
     expect(cart.body.data.items[0].quantity).toBe(1);
+  });
+
+  it("Totals update", async () => {
+    const quantity = 2;
+    const distance = 5000;
+    const user = await createUser("Customer");
+    const cookies = await loginAndGetCookies(app, user.email);
+
+    await createAddress(user._id.toString(), "Home", { isDefault: true });
+
+    const {
+      category,
+      merchant,
+      product: prod1,
+    } = await createStorefrontWithProduct();
+    const { product: prod2 } = await createStorefrontWithProduct({
+      merchant,
+      categoryId: category!._id.toString(),
+      productOverrides: { name: "Second product" },
+    });
+
+    mockPost.mockResolvedValueOnce({
+      data: {
+        routes: [{ summary: { distance, duration: 500 } }],
+      },
+    });
+
+    await request(app)
+      .post("/api/v1/cart/")
+      .set("Cookie", cookies)
+      .send({ product: prod1._id.toString(), quantity, notes: "" });
+    const cart = await request(app)
+      .post("/api/v1/cart/")
+      .set("Cookie", cookies)
+      .send({ product: prod2._id.toString(), quantity, notes: "" });
+
+    const totalProd1 = prod1.price * quantity;
+    const totalProd2 = prod2.price * quantity;
+    const subtotal = totalProd1 + totalProd2;
+    const deliveryFee = computeDeliveryFee(distance / 1000);
+    const total = subtotal + deliveryFee;
+
+    expect(cart.body.data.pricing.subtotal).toBe(subtotal);
+    expect(cart.body.data.pricing.deliveryFee).toBe(deliveryFee);
+    expect(cart.body.data.pricing.total).toBe(total);
+  });
+});
+
+describe("Delivery fee and timing rules", () => {
+  it("short distance", async () => {
+    const distance = 2000;
+    const user = await createUser("Customer");
+    const cookies = await loginAndGetCookies(app, user.email);
+
+    await createAddress(user._id.toString(), "Home", { isDefault: true });
+
+    const { product } = await createStorefrontWithProduct();
+
+    mockPost.mockResolvedValueOnce({
+      data: {
+        routes: [{ summary: { distance, duration: 300 } }],
+      },
+    });
+
+    const cart = await request(app)
+      .post("/api/v1/cart/")
+      .set("Cookie", cookies)
+      .send({ product: product._id.toString(), quantity: 2, notes: "" });
+
+    expect(cart.status).toBe(201);
+    expect(cart.body.data.pricing.deliveryFee).toBe(BASE_DELIVERY_FEE);
+  });
+  it("just over 4km", async () => {
+    const distance = 4500;
+    const user = await createUser("Customer");
+    const cookies = await loginAndGetCookies(app, user.email);
+
+    await createAddress(user._id.toString(), "Home", { isDefault: true });
+
+    const { product } = await createStorefrontWithProduct();
+
+    mockPost.mockResolvedValueOnce({
+      data: {
+        routes: [{ summary: { distance, duration: 300 } }],
+      },
+    });
+
+    const computedDeliveryFee = computeDeliveryFee(distance / 1000);
+
+    const cart = await request(app)
+      .post("/api/v1/cart/")
+      .set("Cookie", cookies)
+      .send({ product: product._id.toString(), quantity: 2, notes: "" });
+
+    expect(cart.status).toBe(201);
+    expect(cart.body.data.pricing.deliveryFee).toBe(computedDeliveryFee);
+  });
+  it("longer distance", async () => {
+    const distance = 12500;
+    const user = await createUser("Customer");
+    const cookies = await loginAndGetCookies(app, user.email);
+
+    await createAddress(user._id.toString(), "Home", { isDefault: true });
+
+    const { product } = await createStorefrontWithProduct();
+
+    mockPost.mockResolvedValueOnce({
+      data: {
+        routes: [{ summary: { distance, duration: 300 } }],
+      },
+    });
+
+    const computedDeliveryFee = computeDeliveryFee(distance / 1000);
+
+    const cart = await request(app)
+      .post("/api/v1/cart/")
+      .set("Cookie", cookies)
+      .send({ product: product._id.toString(), quantity: 2, notes: "" });
+
+    expect(cart.status).toBe(201);
+    expect(cart.body.data.pricing.deliveryFee).toBe(computedDeliveryFee);
+  });
+  it("changing the default address and then changing the cart", async () => {
+    const user = await createUser("Customer");
+    const cookies = await loginAndGetCookies(app, user.email);
+
+    await createAddress(user._id.toString(), "Home", { isDefault: true });
+
+    const { product } = await createStorefrontWithProduct();
+
+    mockPost.mockResolvedValueOnce({
+      data: {
+        routes: [{ summary: { distance: 4000, duration: 900 } }],
+      },
+    });
+
+    const computedDeliveryFee1 = computeDeliveryFee(4000 / 1000);
+
+    const resCart = await request(app)
+      .post("/api/v1/cart/")
+      .set("Cookie", cookies)
+      .send({ product: product._id.toString(), quantity: 2, notes: "" });
+
+    expect(resCart.body.data.pricing.deliveryFee).toBe(computedDeliveryFee1);
+
+    await createAddress(user._id.toString(), "Work", { isDefault: false });
+
+    mockPost.mockResolvedValueOnce({
+      data: {
+        routes: [{ summary: { distance: 10000, duration: 900 } }],
+      },
+    });
+
+    const defaultAddressResponse = await request(app)
+      .patch("/api/v1/address/Work")
+      .set("Cookie", cookies);
+    expect(defaultAddressResponse.status).toBe(200);
+
+    const computedDeliveryFee2 = computeDeliveryFee(10000 / 1000);
+
+    const cart = await request(app).get("/api/v1/cart").set("Cookie", cookies);
+
+    expect(cart.body.data.pricing.deliveryFee).toBe(computedDeliveryFee2);
+  });
+  it("preparation time for large quantities", async () => {
+    const distance = 5000;
+    const user = await createUser("Customer");
+    const cookies = await loginAndGetCookies(app, user.email);
+
+    await createAddress(user._id.toString(), "Home", { isDefault: true });
+
+    const { product } = await createStorefrontWithProduct();
+
+    mockPost.mockResolvedValueOnce({
+      data: {
+        routes: [{ summary: { distance, duration: 300 } }],
+      },
+    });
+
+    const computedPreparationTime = computePrepTime([
+      { product, quantity: 20 },
+    ]);
+
+    const cart = await request(app)
+      .post("/api/v1/cart/")
+      .set("Cookie", cookies)
+      .send({ product: product._id.toString(), quantity: 20, notes: "" });
+    console.log("CART", cart);
+    expect(cart.status).toBe(201);
+    expect(cart.body.data.estimatedPreparationTime).toBe(
+      computedPreparationTime,
+    );
   });
 });

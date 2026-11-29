@@ -7,6 +7,7 @@ import type {
 } from "../schemas/address.schema.js";
 import type { AddressType } from "../types/types.js";
 import { ConflictError, NotFoundError } from "../utils/errors.js";
+import { recalculateCart } from "./cart.service.js";
 
 export const createNewAddress = async (payload: AddressInput, user: IUser) => {
   const existingAddresses = await Address.find({ user: user._id });
@@ -33,7 +34,6 @@ export const createNewAddress = async (payload: AddressInput, user: IUser) => {
       { $set: { isDefault: false } },
     );
   }
-
   const newAddress = new Address({
     user: user._id,
     label: payload.label,
@@ -55,7 +55,7 @@ export const createNewAddress = async (payload: AddressInput, user: IUser) => {
   });
 
   await newAddress.save();
-
+  await recalculateCart(user._id.toString());
   return newAddress;
 };
 
@@ -155,7 +155,7 @@ export const toggleDefaultAddress = async (
       return address.save();
     }),
   );
-
+  await recalculateCart(user._id.toString());
   return addresses;
 };
 
@@ -197,6 +197,6 @@ export const deleteUserAddress = async (
       }
     }
   }
-
+  await recalculateCart(user._id.toString());
   return deletedAddress;
 };

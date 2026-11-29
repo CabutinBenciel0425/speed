@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const addressSchema = z.object({
   label: z.enum(["Home", "Work", "Other"]),
-  recipientName: z.string().optional(),
+  recipientName: z.string().trim().min(1, "Recipient name is required"),
   phoneNumber: z
     .string()
     .min(1, "Phone number is required")
@@ -13,12 +13,10 @@ export const addressSchema = z.object({
   city: z.string(),
   province: z.string(),
   region: z.string(),
-  location: z
-    .object({
-      type: z.string().optional(),
-      coordinates: z.array(z.coerce.number()).length(2),
-    })
-    .optional(),
+  location: z.object({
+    type: z.literal("Point").default("Point"),
+    coordinates: z.tuple([z.coerce.number(), z.coerce.number()]),
+  }),
   landmark: z.string().optional(),
   instructions: z.string().optional(),
   isDefault: z.coerce.boolean().default(false),

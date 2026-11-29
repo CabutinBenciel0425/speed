@@ -8,6 +8,7 @@ import Address from "../models/address.model.js";
 import { computeDeliveryFee, computeDistance } from "./delivery.service.js";
 import Merchant from "../models/merchant.model.js";
 import { ADDITIONAL_PREPARATION_TIME_PER_PIECE } from "../config/constants.js";
+import { computePrepTime } from "../utils/computePrepTime.js";
 
 export const addItemToCart = async (
   user: HydratedDocument<IUser>,
@@ -91,7 +92,9 @@ export const addItemToCart = async (
         deliveryFee: deliveryFee,
         total: product.price * addingItem.quantity + deliveryFee,
       },
-      estimatedPreparationTime: product.preparationTime,
+      estimatedPreparationTime: computePrepTime([
+        { product, quantity: addingItem.quantity },
+      ]),
       estimatedDeliveryTime: distanceResult.durationMinutes,
     });
 
@@ -110,46 +113,14 @@ export const addItemToCart = async (
   );
 
   if (existingItem) {
-    const cartAddress = cart.deliveryAddress?.location?.coordinates;
-    const newAddress = addressCoords;
-
-    if (!cartAddress) {
-      throw new NotFoundError("Address coordinates in cart not found");
-    }
-    if (
-      cartAddress &&
-      newAddress &&
-      cartAddress[0] === newAddress[0] &&
-      cartAddress[1] === newAddress[1]
-    ) {
-      updatedCart = await Cart.findOneAndUpdate(
-        {
-          customer: user._id,
-          "items.product": addingItem.product,
-        },
-        {
-          $inc: { "items.$.quantity": addingItem.quantity },
-        },
-        { new: true, runValidators: true },
-      ).populate("items.product");
-    } else {
-      const distanceResult = await computeDistance(
-        merchantCoords,
-        addressCoords,
-      );
-
-      const updatedDeliveryFee = computeDeliveryFee(distanceResult.distanceKm);
-      updatedCart = await Cart.findOneAndUpdate(
-        {
-          customer: user._id,
-          "items.product": addingItem.product,
-        },
-        {
-          $inc: { "items.$.quantity": addingItem.quantity },
-        },
-        { new: true, runValidators: true },
-      ).populate("items.product");
-    }
+    updatedCart = await Cart.findOneAndUpdate(
+      {
+        customer: user._id,
+        "items.product": addingItem.product,
+      },
+      { $inc: { "items.$.quantity": addingItem.quantity } },
+      { new: true, runValidators: true },
+    ).populate("items.product");
   } else {
     updatedCart = await Cart.findOneAndUpdate(
       { customer: user._id },
@@ -370,15 +341,7 @@ export const recalculateCart = async (userId: string) => {
 
   const cartDeliveryFee = computeDeliveryFee(distanceResult.distanceKm);
 
-  const prepTimes = products.map((item) => {
-    return (
-      item.product.preparationTime +
-      (item.quantity - 1) * ADDITIONAL_PREPARATION_TIME_PER_PIECE
-    );
-  });
-
-  const cartPreparationTime = Math.max(...prepTimes);
-
+  const cartPreparationTime = computePrepTime(products);
   const cartDeliveryTime = distanceResult.durationMinutes;
   const cartTotalPrice = cartSubtotal + cartDeliveryFee;
   if (cartSubtotal === undefined) {

@@ -16,10 +16,22 @@ export const useAddNewAddress = () => {
     mutationFn: addNewAddress,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["addresses"] })
+      queryClient.invalidateQueries({ queryKey: ["cart"] })
       toast.success("Address added successfully")
     },
-    onError: () => {
-      toast.error("Something went wrong. Please try again.")
+    onError: (error: unknown) => {
+      const response = (
+        error as {
+          response?: {
+            data?: { message?: string; errors?: Array<{ message?: string }> }
+          }
+        }
+      ).response?.data
+      const message =
+        response?.errors?.[0]?.message ??
+        response?.message ??
+        "Could not add the address. Please check your details and try again."
+      toast.error(message)
     },
   })
 }
