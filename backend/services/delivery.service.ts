@@ -23,7 +23,11 @@ export const computeDistance = async (
 };
 
 export const computeDeliveryFee = (distanceKm: number) => {
-  if (distanceKm <= MINIMUM_DISTANCE) {
+  if (
+    distanceKm <= MINIMUM_DISTANCE ||
+    Number.isNaN(distanceKm) ||
+    distanceKm === Infinity
+  ) {
     return BASE_DELIVERY_FEE;
   }
 
