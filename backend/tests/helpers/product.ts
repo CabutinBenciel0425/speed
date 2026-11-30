@@ -61,7 +61,6 @@ export const product3 = {
   totalSold: 0,
   merchantLogo:
     "https://res.cloudinary.com/dwqlvkvup/image/upload/v1786902088/images/merchant/logo/qacpb7xzjljddsdv3sal.png",
-  merchantName: "Velvet Broth Co.",
   merchantLocation: {
     type: "Point",
     coordinates: [121.0575636, 14.5263721],

@@ -17,10 +17,15 @@ vi.mock("../../lib/openRoute.js", () => ({
 }));
 
 import { app } from "../../app";
-import { createUser, loginAndGetCookies } from "../helpers/users";
+import { createUser, loginAndGetCookies, loginAs } from "../helpers/users";
 import { createCategory, validCategory1 } from "../helpers/category";
 import { createMerchant, validMerchant1 } from "../helpers/merchant";
-import { createProduct, product1, product2 } from "../helpers/product";
+import {
+  createProduct,
+  product1,
+  product2,
+  product3,
+} from "../helpers/product";
 import { createAddress } from "../helpers/address";
 import openRoute from "../../lib/openRoute";
 import { createStorefrontWithProduct } from "../helpers/storeFront";
@@ -226,7 +231,7 @@ describe("Adding the first item", () => {
     const estimatedDeliveryTime = Math.ceil(deliveryDurationTime / 60);
 
     expect(cart.body.data.estimatedPreparationTime).toBe(
-      estimatedPreparationTime,
+      computePrepTime([{ product, quantity: 2 }]),
     );
     expect(cart.body.data.estimatedDeliveryTime).toBe(estimatedDeliveryTime);
   });
@@ -666,10 +671,247 @@ describe("Delivery fee and timing rules", () => {
       .post("/api/v1/cart/")
       .set("Cookie", cookies)
       .send({ product: product._id.toString(), quantity: 20, notes: "" });
-    console.log("CART", cart);
+
     expect(cart.status).toBe(201);
     expect(cart.body.data.estimatedPreparationTime).toBe(
       computedPreparationTime,
     );
+  });
+});
+
+describe("Changing Quantity", () => {
+  it("increase quantity", async () => {
+    const user = await createUser("Customer");
+    const cookies = await loginAndGetCookies(app, user.email);
+
+    await createAddress(user._id.toString(), "Home", { isDefault: true });
+
+    const { product } = await createStorefrontWithProduct();
+
+    mockPost.mockResolvedValueOnce({
+      data: {
+        routes: [{ summary: { distance: 5000, duration: 300 } }],
+      },
+    });
+
+    const first = await request(app)
+      .post("/api/v1/cart/")
+      .set("Cookie", cookies)
+      .send({ product: product._id.toString(), quantity: 2, notes: "" });
+
+    expect(first.status).toBe(201);
+    expect(first.body.data.items[0].quantity).toBe(2);
+    const baselinePrepTime = first.body.data.estimatedPreparationTime;
+    const baselineSubtotal = first.body.data.pricing.subtotal;
+
+    const second = await request(app)
+      .post("/api/v1/cart/toggle-quantity")
+      .set("Cookie", cookies)
+      .send({ productId: product._id.toString(), quantity: 20 });
+
+    expect(second.status).toBe(200);
+    expect(second.body.data.items[0].quantity).toBe(20);
+    expect(second.body.data.pricing.subtotal).toBe(product.price * 20);
+    expect(second.body.data.pricing.subtotal).toBeGreaterThan(baselineSubtotal);
+    expect(second.body.data.estimatedPreparationTime).toBe(
+      computePrepTime([{ product, quantity: 20 }]),
+    );
+    expect(second.body.data.estimatedPreparationTime).toBeGreaterThan(
+      baselinePrepTime,
+    );
+  });
+  it("decrease quantity", async () => {
+    const user = await createUser("Customer");
+    const cookies = await loginAndGetCookies(app, user.email);
+
+    await createAddress(user._id.toString(), "Home", { isDefault: true });
+
+    const { product } = await createStorefrontWithProduct();
+
+    mockPost.mockResolvedValueOnce({
+      data: {
+        routes: [{ summary: { distance: 5000, duration: 300 } }],
+      },
+    });
+
+    const first = await request(app)
+      .post("/api/v1/cart/")
+      .set("Cookie", cookies)
+      .send({ product: product._id.toString(), quantity: 10, notes: "" });
+
+    expect(first.status).toBe(201);
+    expect(first.body.data.items[0].quantity).toBe(10);
+    const baselinePrepTime = first.body.data.estimatedPreparationTime;
+    const baselineSubtotal = first.body.data.pricing.subtotal;
+
+    const second = await request(app)
+      .post("/api/v1/cart/toggle-quantity")
+      .set("Cookie", cookies)
+      .send({ productId: product._id.toString(), quantity: 5 });
+
+    expect(second.status).toBe(200);
+    expect(second.body.data.items[0].quantity).toBe(5);
+    expect(second.body.data.pricing.subtotal).toBe(product.price * 5);
+    expect(second.body.data.pricing.subtotal).toBeLessThan(baselineSubtotal);
+    expect(second.body.data.estimatedPreparationTime).toBe(
+      computePrepTime([{ product, quantity: 5 }]),
+    );
+    expect(second.body.data.estimatedPreparationTime).toBeLessThan(
+      baselinePrepTime,
+    );
+  });
+  it("set to zero", async () => {
+    const user = await createUser("Customer");
+    const cookies = await loginAndGetCookies(app, user.email);
+
+    await createAddress(user._id.toString(), "Home", { isDefault: true });
+
+    const { product } = await createStorefrontWithProduct();
+
+    mockPost.mockResolvedValueOnce({
+      data: {
+        routes: [{ summary: { distance: 5000, duration: 300 } }],
+      },
+    });
+
+    const first = await request(app)
+      .post("/api/v1/cart/")
+      .set("Cookie", cookies)
+      .send({ product: product._id.toString(), quantity: 10, notes: "" });
+
+    expect(first.status).toBe(201);
+    expect(first.body.data.items[0].quantity).toBe(10);
+
+    const second = await request(app)
+      .post("/api/v1/cart/toggle-quantity")
+      .set("Cookie", cookies)
+      .send({ productId: product._id.toString(), quantity: 0 });
+
+    expect(second.status).toBe(200);
+    expect(second.body.data).toBeNull();
+  });
+
+  it("rejects a malformed product id with 400", async () => {
+    const user = await createUser("Customer");
+    const cookies = await loginAndGetCookies(app, user.email);
+
+    await createAddress(user._id.toString(), "Home", { isDefault: true });
+
+    const { product } = await createStorefrontWithProduct();
+
+    mockPost.mockResolvedValueOnce({
+      data: {
+        routes: [{ summary: { distance: 5000, duration: 300 } }],
+      },
+    });
+
+    await request(app)
+      .post("/api/v1/cart/")
+      .set("Cookie", cookies)
+      .send({ product: product._id.toString(), quantity: 10, notes: "" });
+
+    const res = await request(app)
+      .post("/api/v1/cart/toggle-quantity")
+      .set("Cookie", cookies)
+      .send({ productId: "fake-product-id", quantity: 15 });
+
+    expect(res.status).toBe(400);
+  });
+
+  it("item not in the cart", async () => {
+    const user = await createUser("Customer");
+    const cookies = await loginAndGetCookies(app, user.email);
+
+    await createAddress(user._id.toString(), "Home", { isDefault: true });
+
+    const { merchant, category, product } = await createStorefrontWithProduct();
+
+    mockPost.mockResolvedValueOnce({
+      data: {
+        routes: [{ summary: { distance: 5000, duration: 300 } }],
+      },
+    });
+
+    await request(app)
+      .post("/api/v1/cart/")
+      .set("Cookie", cookies)
+      .send({ product: product._id.toString(), quantity: 10, notes: "" });
+    const prod1 = await createProduct(
+      merchant,
+      category!._id.toString(),
+      merchant.name,
+      product3,
+    );
+
+    const res = await request(app)
+      .post("/api/v1/cart/toggle-quantity")
+      .set("Cookie", cookies)
+      .send({ productId: prod1._id.toString(), quantity: 15 });
+
+    expect(res.status).toBe(404);
+  });
+
+  it("no cart at all", async () => {
+    const user = await createUser("Customer");
+    const cookies = await loginAndGetCookies(app, user.email);
+
+    await createAddress(user._id.toString(), "Home", { isDefault: true });
+
+    const { product } = await createStorefrontWithProduct();
+
+    mockPost.mockResolvedValueOnce({
+      data: {
+        routes: [{ summary: { distance: 5000, duration: 300 } }],
+      },
+    });
+
+    const res = await request(app)
+      .post("/api/v1/cart/toggle-quantity")
+      .set("Cookie", cookies)
+      .send({ productId: product._id.toString(), quantity: 10 });
+
+    expect(res.status).toBe(404);
+  });
+
+  it("product became unavailable", async () => {
+    const user = await createUser("Customer");
+    const cookies = await loginAndGetCookies(app, user.email);
+
+    await createAddress(user._id.toString(), "Home", { isDefault: true });
+
+    const { product, merchantUser, merchant } =
+      await createStorefrontWithProduct();
+
+    const agent = await loginAs(app, merchantUser.email);
+
+    mockPost.mockResolvedValueOnce({
+      data: {
+        routes: [{ summary: { distance: 5000, duration: 300 } }],
+      },
+    });
+
+    const resCart = await request(app)
+      .post("/api/v1/cart/")
+      .set("Cookie", cookies)
+      .send({ product: product._id.toString(), quantity: 10, notes: "" });
+
+    expect(resCart.status).toBe(201);
+    expect(resCart.body.data.items).toHaveLength(1);
+    expect(resCart.body.data.items[0].product._id.toString()).toBe(
+      product._id.toString(),
+    );
+
+    const prodUpdated = await agent.patch(
+      `/api/v1/product/${merchant._id}/${product._id}/availability/status`,
+    );
+    expect(prodUpdated.status).toBe(200);
+    expect(prodUpdated.body.data.isAvailable).toBe(false);
+
+    const res = await request(app)
+      .post("/api/v1/cart/toggle-quantity")
+      .set("Cookie", cookies)
+      .send({ productId: product._id.toString(), quantity: 20 });
+
+    expect(res.status).toBe(409);
   });
 });
