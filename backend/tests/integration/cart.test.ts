@@ -1269,3 +1269,51 @@ describe("Notes", () => {
     );
   });
 });
+
+describe("Who is allowed in", () => {
+  const routes = [
+    { name: "get cart", method: "get", path: "/api/v1/cart" },
+    { name: "add item", method: "post", path: "/api/v1/cart" },
+    { name: "item note", method: "post", path: "/api/v1/cart/product/note" },
+    { name: "cart note", method: "post", path: "/api/v1/cart/note" },
+    {
+      name: "toggle quantity",
+      method: "post",
+      path: "/api/v1/cart/toggle-quantity",
+    },
+    { name: "delete item", method: "delete", path: "/api/v1/cart" },
+    { name: "clear cart", method: "delete", path: "/api/v1/cart/clear-cart" },
+  ] as const;
+
+  it.each(routes)(
+    "$name: rejects a request without a cookie",
+    async (route) => {
+      const res = await request(app)[route.method](route.path);
+      expect(res.status).toBe(401);
+    },
+  );
+
+  it.each(["Merchant", "Driver", "Admin"] as const)(
+    "rejects a %s on every cart route (guards answer 401, not 403)",
+    async (role) => {
+      const user = await createUser(role);
+      const cookies = await loginAndGetCookies(app, user.email);
+
+      for (const route of routes) {
+        const res = await request(app)
+          [route.method](route.path)
+          .set("Cookie", cookies);
+        expect(res.status, `${role} on ${route.name}`).toBe(401);
+      }
+    },
+  );
+
+  it("control: a customer is not blocked by the guards", async () => {
+    const user = await createUser("Customer");
+    const cookies = await loginAndGetCookies(app, user.email);
+
+    const res = await request(app).get("/api/v1/cart").set("Cookie", cookies);
+
+    expect(res.status).toBe(200);
+  });
+});
