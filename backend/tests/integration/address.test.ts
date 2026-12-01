@@ -36,7 +36,7 @@ describe("GET /api/v1/address", () => {
       .post("/api/v1/address")
       .set("Cookie", cookies)
       .send(validAddress);
-
+    console.log(res);
     expect(res.status).toBe(201);
     expect(res.body.data.isDefault).toBe(true);
     expect(res.body.data.user._id.toString()).toStrictEqual(

@@ -8,8 +8,10 @@ import type {
 import type { AddressType } from "../types/types.js";
 import { ConflictError, NotFoundError } from "../utils/errors.js";
 import { recalculateCart } from "./cart.service.js";
+import Cart from "../models/cart.model.js";
 
 export const createNewAddress = async (payload: AddressInput, user: IUser) => {
+  const existingCart = await Cart.findOne({ customer: user._id });
   const existingAddresses = await Address.find({ user: user._id });
 
   const existingLabels = existingAddresses.map((addr) => addr.label);
@@ -55,7 +57,9 @@ export const createNewAddress = async (payload: AddressInput, user: IUser) => {
   });
 
   await newAddress.save();
-  await recalculateCart(user._id.toString());
+  if (existingCart) {
+    await recalculateCart(user._id.toString());
+  }
   return newAddress;
 };
 
@@ -63,6 +67,7 @@ export const updateAddressDetails = async (
   user: HydratedDocument<IUser>,
   payload: UpdateAddressInput,
 ) => {
+  const existingCart = await Cart.findOne({ customer: user._id });
   const address = await Address.findOne({
     user: user._id,
     label: payload.label,
@@ -124,7 +129,9 @@ export const updateAddressDetails = async (
   }
 
   await address.save();
-
+  if (existingCart) {
+    await recalculateCart(user._id.toString());
+  }
   return address;
 };
 
@@ -132,6 +139,7 @@ export const toggleDefaultAddress = async (
   user: HydratedDocument<IUser>,
   addressType: AddressType,
 ) => {
+  const existingCart = await Cart.findOne({ customer: user._id });
   if (!addressType) {
     throw new NotFoundError("Address type");
   }
@@ -155,7 +163,7 @@ export const toggleDefaultAddress = async (
       return address.save();
     }),
   );
-  await recalculateCart(user._id.toString());
+  if (existingCart) await recalculateCart(user._id.toString());
   return addresses;
 };
 
@@ -163,6 +171,7 @@ export const deleteUserAddress = async (
   user: HydratedDocument<IUser>,
   addressType: AddressType,
 ) => {
+  const existingCart = await Cart.findOne({ customer: user._id });
   if (!addressType) {
     throw new NotFoundError("Address type");
   }
@@ -197,6 +206,6 @@ export const deleteUserAddress = async (
       }
     }
   }
-  await recalculateCart(user._id.toString());
+  if (existingCart) await recalculateCart(user._id.toString());
   return deletedAddress;
 };
