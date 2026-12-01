@@ -157,7 +157,7 @@ export const changeItemNoteService = async (
   );
 
   if (!item) {
-    throw new Error("Product in the cart");
+    throw new NotFoundError("Product in the cart");
   }
 
   item.note = note;
