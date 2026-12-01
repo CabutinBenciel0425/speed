@@ -41,12 +41,14 @@ function AddressModalSteps({
   isEditing,
   addingNewAddress,
   updatingAddress,
+  onSave,
 }: {
   addresses: Address[]
   addressValues?: Address
   isEditing: boolean
   addingNewAddress: boolean
   updatingAddress: boolean
+  onSave: () => void
 }) {
   const { trigger } = useFormContext<AddressInput>()
   const [currentStep, setCurrentStep] = useState(0)
@@ -89,7 +91,7 @@ function AddressModalSteps({
       </StepPanel>
 
       <StepPanel active={currentStep === 4}>
-        <LocationStep active={currentStep === 4} />
+        {currentStep === 4 && <LocationStep active />}
       </StepPanel>
 
       <div className="flex items-center">
@@ -113,7 +115,7 @@ function AddressModalSteps({
             Next
           </Button>
         ) : (
-          <Button type="submit" className="ml-auto min-w-40">
+          <Button type="button" onClick={onSave} className="ml-auto min-w-40">
             {isEditing && updatingAddress && !addingNewAddress && <Spinner />}
             {!isEditing && !updatingAddress && addingNewAddress && <Spinner />}
             {isEditing &&

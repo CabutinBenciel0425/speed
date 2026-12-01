@@ -7,13 +7,8 @@ import { toast } from "sonner"
 const toggleDefaultAddress = async (
   label: AddressLabel
 ): Promise<Address[] | []> => {
-  try {
-    const { data } = await axios.patch(`/address/${label}`)
-    return data.data
-  } catch (error) {
-    console.log(error)
-    return []
-  }
+  const { data } = await axios.patch(`/address/${label}`)
+  return data.data
 }
 
 export const useToggleDefaultAddress = () => {
@@ -21,9 +16,12 @@ export const useToggleDefaultAddress = () => {
 
   return useMutation({
     mutationFn: toggleDefaultAddress,
-    onSuccess: () => {
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["addresses"] }),
+        queryClient.invalidateQueries({ queryKey: ["cart"] }),
+      ])
       toast.success("Default address updated")
-      queryClient.invalidateQueries({ queryKey: ["addresses"] })
     },
     onError: (error: AxiosError) => {
       const message =

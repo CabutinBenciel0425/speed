@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { protectRoute } from "../middlewares/auth.middleware.js";
+import { customersOnly, protectRoute } from "../middlewares/auth.middleware.js";
 import { validate } from "../middlewares/validate.middleware.js";
 import { itemSchema } from "../schemas/cart.schema.js";
 import {
@@ -14,12 +14,23 @@ import {
 
 const cartRouter = Router();
 
-cartRouter.get("/", protectRoute, getCart);
-cartRouter.post("/", protectRoute, validate(itemSchema), addToCart);
-cartRouter.post("/product/note", protectRoute, changeItemNote);
-cartRouter.post("/note", protectRoute, changeCartNote);
-cartRouter.post("/toggle-quantity", protectRoute, toggleQuantity);
-cartRouter.delete("/", protectRoute, deleteItem);
-cartRouter.delete("/clear-cart", protectRoute, clearCart);
+cartRouter.get("/", protectRoute, customersOnly, getCart);
+cartRouter.post(
+  "/",
+  protectRoute,
+  customersOnly,
+  validate(itemSchema),
+  addToCart,
+);
+cartRouter.post("/product/note", protectRoute, customersOnly, changeItemNote);
+cartRouter.post("/note", protectRoute, customersOnly, changeCartNote);
+cartRouter.post(
+  "/toggle-quantity",
+  protectRoute,
+  customersOnly,
+  toggleQuantity,
+);
+cartRouter.delete("/", protectRoute, customersOnly, deleteItem);
+cartRouter.delete("/clear-cart", protectRoute, customersOnly, clearCart);
 
 export default cartRouter;

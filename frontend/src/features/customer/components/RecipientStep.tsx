@@ -6,22 +6,34 @@ import type { AddressInput } from "../types/address"
 import { useFormContext } from "react-hook-form"
 
 function RecipientStep() {
-  const { register, control } = useFormContext<AddressInput>()
+  const { control } = useFormContext<AddressInput>()
 
   return (
     <div className="flex flex-col gap-5">
-      <Field>
-        <FieldLabel>
-          Recipient Name
-          <span className="text-muted-foreground/70"> (optional)</span>
-        </FieldLabel>
+      <Controller
+        name="recipientName"
+        control={control}
+        rules={{
+          required: "Recipient name is required",
+          validate: (value) =>
+            Boolean(value?.trim()) || "Recipient name is required",
+        }}
+        render={({ field, fieldState }) => (
+          <Field data-invalid={fieldState.invalid}>
+            <FieldLabel>
+              Recipient Name <span className="text-destructive">*</span>
+            </FieldLabel>
 
-        <Input
-          {...register("recipientName")}
-          placeholder="e.g. John Doe"
-          className="text-xs lg:text-sm"
-        />
-      </Field>
+            <Input
+              {...field}
+              placeholder="e.g. John Doe"
+              className="text-xs lg:text-sm"
+            />
+
+            <FieldStateError fieldState={fieldState} />
+          </Field>
+        )}
+      />
 
       <Controller
         name="phoneNumber"
@@ -45,7 +57,7 @@ function RecipientStep() {
               {...field}
               placeholder="e.g. 09991234567"
               className="text-xs lg:text-sm"
-              maxLength={11}
+              maxLength={13}
             />
 
             <FieldStateError fieldState={fieldState} />

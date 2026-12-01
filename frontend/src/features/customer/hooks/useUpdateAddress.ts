@@ -16,6 +16,7 @@ export const useUpdateAddress = () => {
     mutationFn: updateAddress,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["addresses"] })
+      queryClient.invalidateQueries({ queryKey: ["cart"] })
       toast.success("Address updated successfully")
     },
     onError: () => {

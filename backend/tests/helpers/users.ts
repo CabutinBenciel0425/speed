@@ -32,3 +32,17 @@ export const loginAs = async (app: Express, email: string) => {
   }
   return agent;
 };
+
+export const loginAndGetCookies = async (app: Express, email: string) => {
+  const loginRes = await request
+    .agent(app)
+    .post("/api/v1/auth/login")
+    .send({ email, password: TEST_PASSWORD });
+
+  if (loginRes.status !== 200) {
+    throw new Error(
+      `Login failed: ${loginRes.status} ${JSON.stringify(loginRes.body)}`,
+    );
+  }
+  return loginRes.headers["set-cookie"];
+};
